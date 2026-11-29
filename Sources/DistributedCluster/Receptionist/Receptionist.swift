@@ -171,9 +171,25 @@ public struct Receptionist {
         }
 
         private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey, node: Cluster.Node?) {
-            // FIXME: Implement me (!), we need to make the storage a counter
-            //        and decrement here by one; once the counter reaches zero we know there is no more relationship
-            //        and we can prune this key/node relationship
+            guard let node = node else {
+                return
+            }
+
+            // The registrations themselves are the source of truth: the relation stays as long as at least one
+            // actor registered under this key is still hosted on this node, and is dropped once the last one is gone.
+            if self._registrations[key]?.contains(where: { $0.id.node == node }) ?? false {
+                return
+            }
+
+            self._registeredKeysByNode[node]?.remove(key)
+            if self._registeredKeysByNode[node]?.isEmpty ?? false {
+                self._registeredKeysByNode.removeValue(forKey: node)
+            }
+        }
+
+        /// The keys that are presently related to actors on the given `node`, as used by `pruneNode`.
+        internal func registeredKeys(on node: Cluster.Node) -> Set<AnyReceptionKey> {
+            self._registeredKeysByNode[node] ?? []
         }
 
         // ==== --------------------------------------------------------------------------------------------------------
