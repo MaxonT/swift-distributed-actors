@@ -170,18 +170,10 @@ public struct Receptionist {
             }
         }
 
-        /// Forgets the `key`/`node` relationship once no registration under `key` is hosted on `node` anymore.
         private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey, node: Cluster.Node?) {
-            guard let node = node else {
-                return
-            }
-            if self._registrations[key]?.contains(where: { $0.id.node == node }) == true {
-                return  // other actors on this node are still registered under the key
-            }
-            self._registeredKeysByNode[node]?.remove(key)
-            if self._registeredKeysByNode[node]?.isEmpty == true {
-                self._registeredKeysByNode.removeValue(forKey: node)
-            }
+            // FIXME: Implement me (!), we need to make the storage a counter
+            //        and decrement here by one; once the counter reaches zero we know there is no more relationship
+            //        and we can prune this key/node relationship
         }
 
         // ==== --------------------------------------------------------------------------------------------------------
