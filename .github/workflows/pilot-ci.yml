@@ -1,0 +1,21 @@
+name: pilot-ci
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  with-fix:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test --filter _ActorRefReceptionistTests
+  without-fix:
+    runs-on: ubuntu-latest
+    container: swift:6.1
+    steps:
+      - uses: actions/checkout@v4
+      - name: neutralise the fix
+        run: |
+          sed -i '/private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey/a\            return' Sources/DistributedCluster/Receptionist/Receptionist.swift
+          grep -n -A2 "private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey" Sources/DistributedCluster/Receptionist/Receptionist.swift
+      - run: swift test --filter _ActorRefReceptionistTests/test_storage_removeRegistration
