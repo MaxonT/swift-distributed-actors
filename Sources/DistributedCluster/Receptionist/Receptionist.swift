@@ -139,7 +139,7 @@ public struct Receptionist {
         /// Per (receptionist) node mapping of which keys are presently known to this receptionist on the given node.
         /// This is used to perform quicker cleanups upon a node/receptionist crashing, and thus all existing references
         /// on that node should be removed from our storage.
-        private var _registeredKeysByNode: [Cluster.Node: Set<AnyReceptionKey>] = [:]
+        internal private(set) var _registeredKeysByNode: [Cluster.Node: Set<AnyReceptionKey>] = [:]
 
         /// Allows for reverse lookups, when an actor terminates, we know from which registrations and subscriptions to remove it from.
         internal var _idToKeys: [ActorID: Set<AnyReceptionKey>] = [:]
@@ -170,10 +170,22 @@ public struct Receptionist {
             }
         }
 
+        /// Forgets that `node` hosts registrations under `key`, once the last registration hosted on that node is gone.
+        ///
+        /// Must be called after the removed ref was taken out of `_registrations`; other registrations under the same key
+        /// may still be hosted on the node, in which case the relationship stays.
         private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey, node: Cluster.Node?) {
-            // FIXME: Implement me (!), we need to make the storage a counter
-            //        and decrement here by one; once the counter reaches zero we know there is no more relationship
-            //        and we can prune this key/node relationship
+            guard let node = node else {
+                return
+            }
+            guard !(self._registrations[key]?.contains(where: { $0.id.node == node }) ?? false) else {
+                return
+            }
+
+            self._registeredKeysByNode[node]?.remove(key)
+            if self._registeredKeysByNode[node]?.isEmpty ?? false {
+                self._registeredKeysByNode.removeValue(forKey: node)
+            }
         }
 
         // ==== --------------------------------------------------------------------------------------------------------
