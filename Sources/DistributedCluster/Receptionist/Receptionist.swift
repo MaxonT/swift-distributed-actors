@@ -175,8 +175,8 @@ public struct Receptionist {
         /// Must be called after the removed ref was taken out of `_registrations`; other registrations under the same key
         /// may still be hosted on the node, in which case the relationship stays.
         private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey, node: Cluster.Node?) {
-            guard let node = node else {
-                return
+
+
             }
             guard !(self._registrations[key]?.contains(where: { $0.id.node == node }) ?? false) else {
                 return
