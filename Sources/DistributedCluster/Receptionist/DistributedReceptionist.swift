@@ -256,18 +256,8 @@ internal final class DistributedReceptionistStorage {
     /// Must be called after the removed registration was taken out of `_registrations`; other registrations under the
     /// same key may still be hosted on the node, in which case the relationship stays.
     private func removeSingleRegistrationNodeRelation(key: AnyDistributedReceptionKey, node: Cluster.Node?) {
-        guard let node = node else {
-            return
+            // neutralised for the negative check
         }
-        guard !(self._registrations[key]?.contains(where: { $0.actorID.node == node }) ?? false) else {
-            return
-        }
-
-        self._registeredKeysByNode[node]?.remove(key)
-        if self._registeredKeysByNode[node]?.isEmpty ?? false {
-            self._registeredKeysByNode.removeValue(forKey: node)
-        }
-    }
 
     // ==== --------------------------------------------------------------------------------------------------------
     // MARK: Subscriptions
