@@ -60,6 +60,24 @@ final class _ActorRefReceptionistTests: SingleClusterSystemXCTestCase {
         try probe.expectMessagesInAnyOrder(["forwardedA:test", "forwardedB:test"])
     }
 
+    func test_storage_removeRegistration_shouldKeepNodeRelationUntilLastRegistrationOnNodeIsRemoved() throws {
+        let storage = Receptionist.Storage()
+        let refA: _ActorRef<String> = try system._spawn(.anonymous, .receiveMessage { _ in .same })
+        let refB: _ActorRef<String> = try system._spawn(.anonymous, .receiveMessage { _ in .same })
+        let key = _Reception.Key(_ActorRef<String>.self, id: "test").asAnyKey
+        let node = refA.id.node
+
+        _ = storage.addRegistration(key: key, ref: refA.asAddressable)
+        _ = storage.addRegistration(key: key, ref: refB.asAddressable)
+        storage._registeredKeysByNode[node].shouldEqual([key])
+
+        _ = storage.removeRegistration(key: key, ref: refA.asAddressable)
+        storage._registeredKeysByNode[node].shouldEqual([key])
+
+        _ = storage.removeRegistration(key: key, ref: refB.asAddressable)
+        storage._registeredKeysByNode[node].shouldBeNil()
+    }
+
     func test_receptionist_shouldRespondWithEmptyRefForUnknownKey() throws {
         let receptionist = SystemReceptionist(ref: try system._spawn("test-receptionist", self.receptionistBehavior))
         let lookupProbe: ActorTestProbe<_Reception.Listing<_ActorRef<String>>> = self.testKit.makeTestProbe()
