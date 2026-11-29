@@ -237,4 +237,21 @@ final class _ActorRefReceptionistTests: SingleClusterSystemXCTestCase {
         let listing1 = try lookupProbe.expectMessage()
         listing1.count.shouldEqual(3)
     }
+
+    func test_storage_removeRegistration_shouldKeepNodeKeyRelationWhileAnotherRefOnTheNodeIsRegistered() throws {
+        let storage = Receptionist.Storage()
+        let key = _Reception.Key(_ActorRef<String>.self, id: "test").asAnyKey
+        let node = self.system.cluster.node
+
+        let refA: _ActorRef<String> = try system._spawn(.anonymous, .receiveMessage { _ in .same })
+        let refB: _ActorRef<String> = try system._spawn(.anonymous, .receiveMessage { _ in .same })
+        _ = storage.addRegistration(key: key, ref: refA.asAddressable)
+        _ = storage.addRegistration(key: key, ref: refB.asAddressable)
+
+        _ = storage.removeRegistration(key: key, ref: refA.asAddressable)
+        storage._registeredKeysByNode[node].shouldEqual([key])
+
+        _ = storage.removeRegistration(key: key, ref: refB.asAddressable)
+        storage._registeredKeysByNode[node].shouldBeNil()
+    }
 }

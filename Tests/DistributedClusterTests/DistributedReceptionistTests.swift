@@ -315,6 +315,28 @@ final class DistributedReceptionistTests: SingleClusterSystemXCTestCase {
     //    }
 }
 
+extension DistributedReceptionistTests {
+    func test_storage_removeRegistration_shouldKeepNodeKeyRelationWhileAnotherGuestOnTheNodeIsRegistered() throws {
+        let storage = DistributedReceptionistStorage()
+        let log = OpLog<OpLogDistributedReceptionist.ReceptionistOp>(batchSize: 10)
+        let key = DistributedReception.Key<Forwarder>.forwarders.asAnyKey
+        let node = self.system.cluster.node
+
+        let forwarderA = Forwarder(probe: nil, name: "A", actorSystem: system)
+        let forwarderB = Forwarder(probe: nil, name: "B", actorSystem: system)
+        for forwarder in [forwarderA, forwarderB] {
+            let op = log.add(.register(key: key, identity: forwarder.id))
+            _ = storage.addRegistration(sequenced: op, key: key, guest: forwarder)
+        }
+
+        _ = storage.removeRegistration(key: key, guest: forwarderA)
+        storage._registeredKeysByNode[node].shouldEqual([key])
+
+        _ = storage.removeRegistration(key: key, guest: forwarderB)
+        storage._registeredKeysByNode[node].shouldBeNil()
+    }
+}
+
 distributed actor Forwarder {
     typealias ActorSystem = ClusterSystem
     let probe: ActorTestProbe<String>?
