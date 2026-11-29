@@ -8,17 +8,14 @@ jobs:
     container: swift:6.1
     steps:
       - uses: actions/checkout@v4
-      - run: swift test --filter _ActorRefReceptionistTests 2>&1 | tail -40
-        shell: bash
-        env: {}
       - run: swift test --filter _ActorRefReceptionistTests
   without-fix:
     runs-on: ubuntu-latest
     container: swift:6.1
     steps:
       - uses: actions/checkout@v4
-      - name: restore the FIXME stub body (keep registeredKeys(on:))
+      - name: neutralise the fix (keep the registeredKeys(on:) accessor)
         run: |
-          python3 - <<'P' || (apt-get update -qq && apt-get install -y -qq python3 && false)
-          P
-          true
+          sed -i '/private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey/a\            return' Sources/DistributedCluster/Receptionist/Receptionist.swift
+          grep -n -A2 "private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey" Sources/DistributedCluster/Receptionist/Receptionist.swift
+      - run: swift test --filter _ActorRefReceptionistTests/test_storage_removeRegistration
