@@ -197,7 +197,7 @@ internal final class DistributedReceptionistStorage {
     /// Per (receptionist) node mapping of which keys are presently known to this receptionist on the given node.
     /// This is used to perform quicker cleanups upon a node/receptionist crashing, and thus all existing references
     /// on that node should be removed from our storage.
-    private var _registeredKeysByNode: [Cluster.Node: Set<AnyDistributedReceptionKey>] = [:]
+    internal private(set) var _registeredKeysByNode: [Cluster.Node: Set<AnyDistributedReceptionKey>] = [:]
 
     /// Allows for reverse lookups, when an actor terminates, we know from which registrations to remove it from.
     internal var _identityToRegisteredKeys: [ClusterSystem.ActorID: Set<AnyDistributedReceptionKey>] = [:]
@@ -233,12 +233,13 @@ internal final class DistributedReceptionistStorage {
         let address = guest.id
 
         _ = self.removeFromKeyMappings(guest.id)
-        self.removeSingleRegistrationNodeRelation(key: key, node: address.node)
 
         let versionedRegistration = VersionedRegistration(
             forRemovalOf: guest.id
         )
-        return self.removeFrom(dict: &self._registrations, key: key, value: versionedRegistration)
+        let remaining = self.removeFrom(dict: &self._registrations, key: key, value: versionedRegistration)
+        self.removeSingleRegistrationNodeRelation(key: key, node: address.node)
+        return remaining
     }
 
     func registrations(forKey key: AnyDistributedReceptionKey) -> OrderedSet<VersionedRegistration>? {
@@ -252,9 +253,20 @@ internal final class DistributedReceptionistStorage {
     }
 
     private func removeSingleRegistrationNodeRelation(key: AnyDistributedReceptionKey, node: Cluster.Node?) {
-        // FIXME: Implement me (!), we need to make the storage a counter
-        //        and decrement here by one; once the counter reaches zero we know there is no more relationship
-        //        and we can prune this key/node relationship
+        guard let node = node else {
+            return
+        }
+
+        // Other actors on the same node may still be registered under this key; only when none are left
+        // is the key/node relationship obsolete and can be pruned.
+        if let registrations = self._registrations[key], registrations.contains(where: { $0.actorID.node == node }) {
+            return
+        }
+
+        self._registeredKeysByNode[node]?.remove(key)
+        if self._registeredKeysByNode[node]?.isEmpty == true {
+            self._registeredKeysByNode.removeValue(forKey: node)
+        }
     }
 
     // ==== --------------------------------------------------------------------------------------------------------
