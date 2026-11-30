@@ -233,12 +233,13 @@ internal final class DistributedReceptionistStorage {
         let address = guest.id
 
         _ = self.removeFromKeyMappings(guest.id)
-        self.removeSingleRegistrationNodeRelation(key: key, node: address.node)
 
         let versionedRegistration = VersionedRegistration(
             forRemovalOf: guest.id
         )
-        return self.removeFrom(dict: &self._registrations, key: key, value: versionedRegistration)
+        let removed = self.removeFrom(dict: &self._registrations, key: key, value: versionedRegistration)
+        self.removeSingleRegistrationNodeRelation(key: key, node: address.node)
+        return removed
     }
 
     func registrations(forKey key: AnyDistributedReceptionKey) -> OrderedSet<VersionedRegistration>? {

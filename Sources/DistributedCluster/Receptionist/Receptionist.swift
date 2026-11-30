@@ -156,8 +156,9 @@ public struct Receptionist {
 
         func removeRegistration(key: AnyReceptionKey, ref: _AddressableActorRef) -> Set<_AddressableActorRef>? {
             _ = self.removeFromKeyMappings(ref)
+            let removed = self.removeFrom(dict: &self._registrations, key: key, value: ref)
             self.removeSingleRegistrationNodeRelation(key: key, node: ref.id.node)
-            return self.removeFrom(dict: &self._registrations, key: key, value: ref)
+            return removed
         }
 
         func registrations(forKey key: AnyReceptionKey) -> Set<_AddressableActorRef>? {
