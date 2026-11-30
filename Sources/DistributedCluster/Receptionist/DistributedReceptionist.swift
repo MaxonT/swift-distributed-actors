@@ -197,7 +197,7 @@ internal final class DistributedReceptionistStorage {
     /// Per (receptionist) node mapping of which keys are presently known to this receptionist on the given node.
     /// This is used to perform quicker cleanups upon a node/receptionist crashing, and thus all existing references
     /// on that node should be removed from our storage.
-    private var _registeredKeysByNode: [Cluster.Node: Set<AnyDistributedReceptionKey>] = [:]
+    internal private(set) var _registeredKeysByNode: [Cluster.Node: Set<AnyDistributedReceptionKey>] = [:]
 
     /// Allows for reverse lookups, when an actor terminates, we know from which registrations to remove it from.
     internal var _identityToRegisteredKeys: [ClusterSystem.ActorID: Set<AnyDistributedReceptionKey>] = [:]

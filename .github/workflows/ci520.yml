@@ -1,0 +1,14 @@
+name: ci520
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build tests
+        run: swift build --build-tests
+      - name: Run the issue 520 regression tests
+        run: swift test --filter test_storage_
