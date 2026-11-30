@@ -197,7 +197,7 @@ internal final class DistributedReceptionistStorage {
     /// Per (receptionist) node mapping of which keys are presently known to this receptionist on the given node.
     /// This is used to perform quicker cleanups upon a node/receptionist crashing, and thus all existing references
     /// on that node should be removed from our storage.
-    private var _registeredKeysByNode: [Cluster.Node: Set<AnyDistributedReceptionKey>] = [:]
+    internal private(set) var _registeredKeysByNode: [Cluster.Node: Set<AnyDistributedReceptionKey>] = [:]
 
     /// Allows for reverse lookups, when an actor terminates, we know from which registrations to remove it from.
     internal var _identityToRegisteredKeys: [ClusterSystem.ActorID: Set<AnyDistributedReceptionKey>] = [:]
@@ -251,10 +251,19 @@ internal final class DistributedReceptionistStorage {
         }
     }
 
+    /// Called after the guest has been removed from `_registrations`. The key/node relation is only pruned once no
+    /// other registration under the same key is left on that node.
     private func removeSingleRegistrationNodeRelation(key: AnyDistributedReceptionKey, node: Cluster.Node?) {
-        // FIXME: Implement me (!), we need to make the storage a counter
-        //        and decrement here by one; once the counter reaches zero we know there is no more relationship
-        //        and we can prune this key/node relationship
+        guard let node = node else {
+            return
+        }
+        if self._registrations[key]?.contains(where: { $0.actorID.node == node }) ?? false {
+            return
+        }
+        self._registeredKeysByNode[node]?.remove(key)
+        if self._registeredKeysByNode[node]?.isEmpty ?? false {
+            self._registeredKeysByNode.removeValue(forKey: node)
+        }
     }
 
     // ==== --------------------------------------------------------------------------------------------------------

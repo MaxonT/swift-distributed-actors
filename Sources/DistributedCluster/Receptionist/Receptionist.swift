@@ -139,7 +139,7 @@ public struct Receptionist {
         /// Per (receptionist) node mapping of which keys are presently known to this receptionist on the given node.
         /// This is used to perform quicker cleanups upon a node/receptionist crashing, and thus all existing references
         /// on that node should be removed from our storage.
-        private var _registeredKeysByNode: [Cluster.Node: Set<AnyReceptionKey>] = [:]
+        internal private(set) var _registeredKeysByNode: [Cluster.Node: Set<AnyReceptionKey>] = [:]
 
         /// Allows for reverse lookups, when an actor terminates, we know from which registrations and subscriptions to remove it from.
         internal var _idToKeys: [ActorID: Set<AnyReceptionKey>] = [:]
@@ -170,10 +170,24 @@ public struct Receptionist {
             }
         }
 
+        /// Called after the ref has been removed from `_registrations`. The key/node relation is only pruned once no
+        /// other registration under the same key is left on that node, and no subscription from that node is left under
+        /// the key either: `pruneNode` finds subscriptions only through this relation. Keeping a relation that is no
+        /// longer needed is harmless; pruning one that is needed would leave a stale subscriber after a node crash.
         private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey, node: Cluster.Node?) {
-            // FIXME: Implement me (!), we need to make the storage a counter
-            //        and decrement here by one; once the counter reaches zero we know there is no more relationship
-            //        and we can prune this key/node relationship
+            guard let node = node else {
+                return
+            }
+            if self._registrations[key]?.contains(where: { $0.id.node == node }) ?? false {
+                return
+            }
+            if self._subscriptions[key]?.contains(where: { $0.id.node == node }) ?? false {
+                return
+            }
+            self._registeredKeysByNode[node]?.remove(key)
+            if self._registeredKeysByNode[node]?.isEmpty ?? false {
+                self._registeredKeysByNode.removeValue(forKey: node)
+            }
         }
 
         // ==== --------------------------------------------------------------------------------------------------------
