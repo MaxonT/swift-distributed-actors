@@ -1,0 +1,12 @@
+name: ci-receptionist
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Storage tests
+        run: swift test --filter ReceptionistNodeRelationTests
