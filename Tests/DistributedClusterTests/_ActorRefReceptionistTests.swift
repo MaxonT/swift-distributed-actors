@@ -237,4 +237,46 @@ final class _ActorRefReceptionistTests: SingleClusterSystemXCTestCase {
         let listing1 = try lookupProbe.expectMessage()
         listing1.count.shouldEqual(3)
     }
+
+    // ==== ------------------------------------------------------------------------------------------------------------
+    // MARK: Storage node relations
+
+    func test_storage_removeRegistration_shouldPruneKeyNodeRelationOnlyWhenNoRefOnNodeIsLeft() throws {
+        let storage = Receptionist.Storage()
+        let key = _Reception.Key(_ActorRef<String>.self, id: "test").asAnyKey
+
+        let refA: _ActorRef<String> = try system._spawn(.anonymous, .receiveMessage { _ in .same })
+        let refB: _ActorRef<String> = try system._spawn(.anonymous, .receiveMessage { _ in .same })
+        let node = refA.id.node
+
+        _ = storage.addRegistration(key: key, ref: refA.asAddressable)
+        _ = storage.addRegistration(key: key, ref: refB.asAddressable)
+        storage._registeredKeysByNode[node]?.shouldEqual([key])
+
+        // refB is still registered under the key on the same node, so the relation has to stay
+        _ = storage.removeRegistration(key: key, ref: refA.asAddressable)
+        storage._registeredKeysByNode[node]?.shouldEqual([key])
+
+        _ = storage.removeRegistration(key: key, ref: refB.asAddressable)
+        storage._registeredKeysByNode[node].shouldBeNil()
+    }
+
+    func test_storage_actorTerminated_shouldPruneKeyNodeRelationOnlyWhenNoRefOnNodeIsLeft() throws {
+        let storage = Receptionist.Storage()
+        let key = _Reception.Key(_ActorRef<String>.self, id: "test").asAnyKey
+
+        let refA: _ActorRef<String> = try system._spawn(.anonymous, .receiveMessage { _ in .same })
+        let refB: _ActorRef<String> = try system._spawn(.anonymous, .receiveMessage { _ in .same })
+        let node = refA.id.node
+
+        _ = storage.addRegistration(key: key, ref: refA.asAddressable)
+        _ = storage.addRegistration(key: key, ref: refB.asAddressable)
+
+        // termination goes through removeFromKeyMappings, not removeRegistration
+        _ = storage.removeFromKeyMappings(refA.asAddressable)
+        storage._registeredKeysByNode[node]?.shouldEqual([key])
+
+        _ = storage.removeFromKeyMappings(refB.asAddressable)
+        storage._registeredKeysByNode[node].shouldBeNil()
+    }
 }
