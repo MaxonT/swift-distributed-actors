@@ -1,0 +1,15 @@
+name: ci-run-520
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  receptionist-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.1"
+      - name: Run receptionist tests
+        run: swift test --filter _ActorRefReceptionistTests 2>&1 | tail -200
