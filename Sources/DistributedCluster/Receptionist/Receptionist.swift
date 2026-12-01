@@ -139,7 +139,7 @@ public struct Receptionist {
         /// Per (receptionist) node mapping of which keys are presently known to this receptionist on the given node.
         /// This is used to perform quicker cleanups upon a node/receptionist crashing, and thus all existing references
         /// on that node should be removed from our storage.
-        private var _registeredKeysByNode: [Cluster.Node: Set<AnyReceptionKey>] = [:]
+        internal var _registeredKeysByNode: [Cluster.Node: Set<AnyReceptionKey>] = [:]
 
         /// Allows for reverse lookups, when an actor terminates, we know from which registrations and subscriptions to remove it from.
         internal var _idToKeys: [ActorID: Set<AnyReceptionKey>] = [:]
