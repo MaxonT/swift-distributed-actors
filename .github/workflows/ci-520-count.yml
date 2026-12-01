@@ -1,0 +1,15 @@
+name: ci-520-count
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  receptionist-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.1"
+      - name: Receptionist regression tests (all Receptionist filters)
+        run: swift test --filter Receptionist
