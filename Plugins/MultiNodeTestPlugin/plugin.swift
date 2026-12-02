@@ -28,16 +28,16 @@ final class MultiNodeTestPlugin: CommandPlugin {
             try self.usage(arguments: arguments)
         }
 
-        if let configIdx = arguments.firstIndex(of: "-c") {
-            let configValueIdx = arguments.index(after: configIdx)
-            if configValueIdx < arguments.endIndex {
-                if arguments[configValueIdx] == "debug" {
-                    self.buildConfiguration = .debug
-                } else if arguments[configValueIdx] == "release" {
-                    self.buildConfiguration = .release
-                }
+        // ArgumentExtractor only matches `--name`, so the documented `-c` is mapped to `--configuration` first.
+        var extractor = ArgumentExtractor(arguments.map { $0 == "-c" ? "--configuration" : $0 })
+        if let configValue = extractor.extractOption(named: "configuration").first {
+            if configValue == "debug" {
+                self.buildConfiguration = .debug
+            } else if configValue == "release" {
+                self.buildConfiguration = .release
             }
         }
+        let runnerArguments = extractor.remainingArguments
 
         let toolName = "MultiNodeTestKitRunner"
 
@@ -74,7 +74,7 @@ final class MultiNodeTestPlugin: CommandPlugin {
 
         let process = Process()
         process.binaryPath = multiNodeRunner.url.path
-        process.arguments = arguments
+        process.arguments = runnerArguments
 
         do {
             log("> \(toolName) \(process.arguments?.joined(separator: " ") ?? "")")
@@ -93,7 +93,7 @@ final class MultiNodeTestPlugin: CommandPlugin {
                 > swift package --disable-sandbox multi-node [OPTIONS] COMMAND
 
                 OPTIONS:
-                    -c release/debug  - to build in release or debug mode (default: \(self.buildConfiguration))
+                    -c, --configuration release/debug  - to build in release or debug mode (default: \(self.buildConfiguration))
 
                 COMMAND:
                     test - run multi-node tests

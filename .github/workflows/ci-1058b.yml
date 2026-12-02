@@ -1,0 +1,14 @@
+name: ci-1058b
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  multi-node-plugin:
+    runs-on: ubuntu-latest
+    container: swift:6.1-jammy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Default multi-node test (upstream CI form, no -c)
+        run: swift package --disable-sandbox multi-node test > /tmp/default.log 2>&1; echo "plugin_exit=$?"; tail -60 /tmp/default.log
+      - name: Multi-node test with -c debug
+        run: swift package --disable-sandbox multi-node -c debug test > /tmp/debug.log 2>&1; echo "plugin_exit=$?"; tail -60 /tmp/debug.log
