@@ -1,0 +1,12 @@
+name: ci-1058
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  multi-node-plugin:
+    runs-on: ubuntu-latest
+    container: swift:6.1-jammy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Multi-node test with -c debug (exercises the changed option parsing)
+        run: swift package --disable-sandbox multi-node -c debug test
