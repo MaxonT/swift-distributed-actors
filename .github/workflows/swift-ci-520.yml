@@ -1,0 +1,16 @@
+name: swift-ci-520
+on:
+  push:
+    branches:
+      - 'tmp/ci-*'
+  workflow_dispatch:
+jobs:
+  receptionist:
+    runs-on: ubuntu-24.04
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Receptionist node relation tests
+        run: swift test --filter ReceptionistNodeRelationTests 2>&1 | tail -40
+      - name: Receptionist regression tests
+        run: swift test --filter Receptionist 2>&1 | tail -80
