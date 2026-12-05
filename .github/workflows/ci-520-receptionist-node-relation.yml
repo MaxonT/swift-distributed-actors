@@ -1,0 +1,18 @@
+name: ci-520-receptionist-node-relation
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: swift-actions/setup-swift@v2
+        with:
+          swift-version: "6.1"
+      - name: Build tests
+        run: swift build --build-tests
+      - name: Receptionist node relation regression tests
+        run: swift test --filter ReceptionistNodeRelationTests
+      - name: Existing receptionist tests
+        run: swift test --filter DistributedReceptionistTests
