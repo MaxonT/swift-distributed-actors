@@ -1,0 +1,21 @@
+name: tmp-ci-sda520
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Targeted unit tests
+        run: |
+          set -o pipefail
+          swift test --filter ReceptionistNodeRelationTests 2>&1 | tail -150
+      - name: Existing receptionist tests
+        run: |
+          set -o pipefail
+          swift test --filter Receptionist 2>&1 | tail -150
