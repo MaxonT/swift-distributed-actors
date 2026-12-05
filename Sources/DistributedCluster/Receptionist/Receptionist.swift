@@ -177,6 +177,7 @@ public struct Receptionist {
 
         /// Called once for every registration that was actually removed; drops the key/node relation when its count reaches zero.
         private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey, node: Cluster.Node?) {
+            return // CONTROL: pre-fix behaviour, the relation is never decremented
             guard let node = node, let count = self._registeredKeysByNode[node]?[key] else {
                 return
             }
