@@ -139,7 +139,9 @@ public struct Receptionist {
         /// Per (receptionist) node mapping of which keys are presently known to this receptionist on the given node.
         /// This is used to perform quicker cleanups upon a node/receptionist crashing, and thus all existing references
         /// on that node should be removed from our storage.
-        private var _registeredKeysByNode: [Cluster.Node: Set<AnyReceptionKey>] = [:]
+        /// Counts, per node, how many registrations under each key are currently held, so the relation can be dropped
+        /// once the last registration under that key on that node is removed.
+        internal var _registeredKeysByNode: [Cluster.Node: [AnyReceptionKey: Int]] = [:]
 
         /// Allows for reverse lookups, when an actor terminates, we know from which registrations and subscriptions to remove it from.
         internal var _idToKeys: [ActorID: Set<AnyReceptionKey>] = [:]
@@ -150,13 +152,16 @@ public struct Receptionist {
         /// - returns: `true` if the value was a newly inserted value, `false` otherwise
         func addRegistration(key: AnyReceptionKey, ref: _AddressableActorRef) -> Bool {
             self.addRefKeyMapping(id: ref.id, key: key)
-            self.storeRegistrationNodeRelation(key: key, node: ref.id.node)
-            return self.addTo(dict: &self._registrations, key: key, value: ref)
+            let inserted = self.addTo(dict: &self._registrations, key: key, value: ref)
+            if inserted {
+                self.storeRegistrationNodeRelation(key: key, node: ref.id.node)
+            }
+            return inserted
         }
 
         func removeRegistration(key: AnyReceptionKey, ref: _AddressableActorRef) -> Set<_AddressableActorRef>? {
+            // the node relation is decremented by removeFromKeyMappings, for every registration it actually removes
             _ = self.removeFromKeyMappings(ref)
-            self.removeSingleRegistrationNodeRelation(key: key, node: ref.id.node)
             return self.removeFrom(dict: &self._registrations, key: key, value: ref)
         }
 
@@ -166,14 +171,24 @@ public struct Receptionist {
 
         private func storeRegistrationNodeRelation(key: AnyReceptionKey, node: Cluster.Node?) {
             if let node = node {
-                self._registeredKeysByNode[node, default: []].insert(key)
+                self._registeredKeysByNode[node, default: [:]][key, default: 0] += 1
             }
         }
 
+        /// Called once for every registration that was actually removed; drops the key/node relation when its count reaches zero.
         private func removeSingleRegistrationNodeRelation(key: AnyReceptionKey, node: Cluster.Node?) {
-            // FIXME: Implement me (!), we need to make the storage a counter
-            //        and decrement here by one; once the counter reaches zero we know there is no more relationship
-            //        and we can prune this key/node relationship
+            guard let node = node, let count = self._registeredKeysByNode[node]?[key] else {
+                return
+            }
+
+            if count > 1 {
+                self._registeredKeysByNode[node]?[key] = count - 1
+            } else {
+                self._registeredKeysByNode[node]?.removeValue(forKey: key)
+                if self._registeredKeysByNode[node]?.isEmpty ?? false {
+                    self._registeredKeysByNode.removeValue(forKey: node)
+                }
+            }
         }
 
         // ==== --------------------------------------------------------------------------------------------------------
@@ -211,6 +226,7 @@ public struct Receptionist {
             for key in associatedKeys {
                 if self._registrations[key]?.remove(ref) != nil {
                     _ = registeredKeys.insert(key)
+                    self.removeSingleRegistrationNodeRelation(key: key, node: ref.id.node)
                 }
                 self._subscriptions[key]?.remove(.init(id: ref.id))
             }
@@ -242,7 +258,7 @@ public struct Receptionist {
             }
 
             // for every key that was related to the now terminated node
-            for key in keys {
+            for key in keys.keys {
                 // 1) we remove any registrations that it hosted
                 let registrations: Set<_AddressableActorRef> = self._registrations.removeValue(forKey: key) ?? []
                 let remainingRegistrations = registrations.filter { $0.id.node != node }
@@ -263,6 +279,9 @@ public struct Receptionist {
                     self._subscriptions[key] = prunedSubs
                 }
             }
+
+            // every registration hosted on the node was removed above, so no key/node relation for it remains
+            self._registeredKeysByNode.removeValue(forKey: node)
 
             return prune
         }
