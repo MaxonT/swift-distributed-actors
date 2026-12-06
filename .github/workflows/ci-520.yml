@@ -1,0 +1,12 @@
+name: ci-520-receptionist
+on:
+  push:
+    branches: ['tmp/ci-*']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.1-jammy
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regression test for issue 520
+        run: swift test --filter ReceptionistNodeRelationTests

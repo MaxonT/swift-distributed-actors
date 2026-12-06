@@ -197,7 +197,9 @@ internal final class DistributedReceptionistStorage {
     /// Per (receptionist) node mapping of which keys are presently known to this receptionist on the given node.
     /// This is used to perform quicker cleanups upon a node/receptionist crashing, and thus all existing references
     /// on that node should be removed from our storage.
-    private var _registeredKeysByNode: [Cluster.Node: Set<AnyDistributedReceptionKey>] = [:]
+    /// Counts, per node, how many registrations under each key are currently held, so the relation can be dropped
+    /// once the last registration under that key on that node is removed.
+    internal var _registeredKeysByNode: [Cluster.Node: [AnyDistributedReceptionKey: Int]] = [:]
 
     /// Allows for reverse lookups, when an actor terminates, we know from which registrations to remove it from.
     internal var _identityToRegisteredKeys: [ClusterSystem.ActorID: Set<AnyDistributedReceptionKey>] = [:]
@@ -219,21 +221,22 @@ internal final class DistributedReceptionistStorage {
         }
 
         self.addGuestKeyMapping(identity: guest.id, key: key)
-        self.storeRegistrationNodeRelation(key: key, node: guest.id.node)
 
         let versionedRegistration = VersionedRegistration(
             remoteOpSeqNr: sequenced.sequenceRange.max,
             actor: guest.asAnyDistributedActor
         )
-        return self.addTo(dict: &self._registrations, key: key, value: versionedRegistration)
+        let inserted = self.addTo(dict: &self._registrations, key: key, value: versionedRegistration)
+        if inserted {
+            self.storeRegistrationNodeRelation(key: key, node: guest.id.node)
+        }
+        return inserted
     }
 
     func removeRegistration<Guest>(key: AnyDistributedReceptionKey, guest: Guest) -> OrderedSet<VersionedRegistration>?
     where Guest: DistributedActor, Guest.ActorSystem == ClusterSystem {
-        let address = guest.id
-
+        // the node relation is decremented by removeFromKeyMappings, for every registration it actually removes
         _ = self.removeFromKeyMappings(guest.id)
-        self.removeSingleRegistrationNodeRelation(key: key, node: address.node)
 
         let versionedRegistration = VersionedRegistration(
             forRemovalOf: guest.id
@@ -247,14 +250,24 @@ internal final class DistributedReceptionistStorage {
 
     private func storeRegistrationNodeRelation(key: AnyDistributedReceptionKey, node: Cluster.Node?) {
         if let node = node {
-            self._registeredKeysByNode[node, default: []].insert(key)
+            self._registeredKeysByNode[node, default: [:]][key, default: 0] += 1
         }
     }
 
+    /// Called once for every registration that was actually removed; drops the key/node relation when its count reaches zero.
     private func removeSingleRegistrationNodeRelation(key: AnyDistributedReceptionKey, node: Cluster.Node?) {
-        // FIXME: Implement me (!), we need to make the storage a counter
-        //        and decrement here by one; once the counter reaches zero we know there is no more relationship
-        //        and we can prune this key/node relationship
+        guard let node = node, let count = self._registeredKeysByNode[node]?[key] else {
+            return
+        }
+
+        if count > 1 {
+            self._registeredKeysByNode[node]?[key] = count - 1
+        } else {
+            self._registeredKeysByNode[node]?.removeValue(forKey: key)
+            if self._registeredKeysByNode[node]?.isEmpty ?? false {
+                self._registeredKeysByNode.removeValue(forKey: node)
+            }
+        }
     }
 
     // ==== --------------------------------------------------------------------------------------------------------
@@ -283,6 +296,7 @@ internal final class DistributedReceptionistStorage {
         for key in associatedKeys {
             if self._registrations[key]?.remove(.init(forRemovalOf: id)) != nil {
                 _ = registeredKeys.insert(key)
+                self.removeSingleRegistrationNodeRelation(key: key, node: id.node)
             }
         }
 
@@ -310,7 +324,7 @@ internal final class DistributedReceptionistStorage {
         }
 
         // for every key that was related to the now terminated node
-        for key in keys {
+        for key in keys.keys {
             // 1) we remove any registrations that it hosted
             let registrations = self._registrations.removeValue(forKey: key) ?? []
             let remainingRegistrations = registrations._filter { registration in  // FIXME(collections): missing type preserving filter on OrderedSet https://github.com/apple/swift-collections/pull/159
@@ -320,6 +334,9 @@ internal final class DistributedReceptionistStorage {
                 self._registrations[key] = remainingRegistrations
             }
         }
+
+        // every registration hosted on the node was removed above, so no key/node relation for it remains
+        self._registeredKeysByNode.removeValue(forKey: node)
 
         return prune
     }
